@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ENV / STATION · 环境监测</title>
+<style>
+  :root {
+    --bg: #0a141d;
+    --teal: #5eead4;
+    --blue: #7cb6ff;
+    --text: #e8f2f5;
+    --muted: #84a0ad;
+    --line: rgba(255,255,255,.09);
+    --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+            "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(900px 420px at 78% -8%, rgba(94,234,212,.10), transparent 60%),
+      radial-gradient(760px 420px at 8% 8%, rgba(124,182,255,.10), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 26px 22px 40px; }
+  .mono { font-family: var(--mono); }
+  hr { border: none; border-top: 1px solid var(--line); margin: 24px 0; }
+
+  /* header */
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  .brand { font-family: var(--mono); font-size: 17px; letter-spacing: 3px; font-weight: 700; }
+  .brand span { color: var(--teal); }
+  .hw { font-family: var(--mono); font-size: 13px; color: var(--muted); letter-spacing: 1px; }
+
+  /* hero */
+  .eyebrow {
+    font-family: var(--mono); color: var(--teal); font-size: 13px;
+    letter-spacing: 4px; margin: 34px 0 12px;
+  }
+  h1 { font-size: 34px; font-weight: 800; letter-spacing: 1px; }
+  .sub { color: var(--muted); margin-top: 10px; font-size: 15px; }
+  .conn { display: flex; align-items: center; gap: 10px; margin-top: 22px; color: var(--muted); font-size: 15px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--teal);
+         box-shadow: 0 0 10px rgba(94,234,212,.8); flex: none; }
+  .dot.pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+  /* metric cards */
+  .card-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 15px; }
+  .card-head .mono { letter-spacing: 2px; font-size: 13px; }
+  .card-body { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-top: 10px; }
+  .bigval { min-width: 0; }
+  .num { font-family: var(--mono); font-weight: 700; font-size: clamp(52px, 17vw, 86px);
+         line-height: 1.05; letter-spacing: -2px; }
+  .num.teal { color: var(--teal); }
+  .num.blue { color: var(--blue); }
+  .unit { font-family: var(--mono); color: var(--muted); font-size: clamp(20px, 6vw, 30px); margin-left: 6px; }
+  .minmax { font-family: var(--mono); color: var(--muted); font-size: 13px; margin-top: 10px; letter-spacing: 1px; }
+  .spark { width: 100%; height: 58px; }
+  @media (min-width: 380px) {
+    .card-body { flex-direction: row; align-items: center; gap: 12px; }
+    .bigval { flex: 1; }
+    .spark { flex: 0 1 104px; width: 104px; min-width: 64px; height: 64px; }
+  }
+  @media (min-width: 760px) {
+    .card-body { gap: 16px; }
+    .spark { flex: 0 1 124px; width: 124px; min-width: 56px; height: 70px; }
+  }
+
+  /* big trend */
+  .trend-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .trend-head .mono { color: var(--muted); font-size: 13px; letter-spacing: 2px; }
+  .legend { display: flex; gap: 26px; margin: 14px 0 8px; color: var(--muted); font-size: 14px; }
+  .legend .lg { display: flex; align-items: center; gap: 8px; }
+  .legend .lg::before { content: ""; width: 20px; height: 3px; border-radius: 2px; }
+  .legend .lg.teal::before { background: var(--teal); }
+  .legend .lg.blue::before { background: var(--blue); }
+  #trend { width: 100%; height: 220px; display: block; }
+  .trend-time { display: flex; justify-content: space-between; color: var(--muted);
+                font-family: var(--mono); font-size: 13px; margin-top: 8px; }
+
+  /* info grid */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 18px; }
+  .cell .label { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+  .cell .value { font-size: 20px; font-weight: 600; }
+
+  /* sync button */
+  #sync {
+    width: 100%; margin-top: 28px; padding: 18px; border-radius: 14px;
+    border: 1px solid rgba(94,234,212,.55);
+    background: rgba(94,234,212,.08);
+    color: var(--teal); font-size: 17px; font-weight: 600; cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  #sync:hover { background: rgba(94,234,212,.16); }
+  #sync:active { transform: scale(.99); }
+  #sync:disabled { opacity: .55; cursor: default; }
+  .sync-note { text-align: center; color: var(--muted); font-size: 14px; margin-top: 14px; min-height: 20px; }
+  .sync-note.ok { color: var(--teal); }
+
+  footer { text-align: center; margin-top: 30px; font-family: var(--mono);
+           color: rgba(132,160,173,.7); font-size: 12px; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">ENV <span>/</span> STATION</div>
+    <div class="hw">STM32 · DHT11</div>
+  </header>
+
+  <div class="eyebrow">LOCAL ENVIRONMENT TELEMETRY</div>
+  <h1>感知此刻的环境</h1>
+  <p class="sub">温度与湿度，来自开发板的实时测量。</p>
+  <div class="conn"><span class="dot pulse" id="dot"></span><span id="conn-text">实时连接 · 每秒刷新</span></div>
+
+  <hr>
+
+  <div class="card-head"><span>环境温度</span><span class="mono">TEMPERATURE</span></div>
+  <div class="card-body">
+    <div class="bigval">
+      <span class="num teal" id="temp">--.-</span><span class="unit">°C</span>
+      <div class="minmax" id="temp-mm">MIN --.- / MAX --.-</div>
+    </div>
+    <canvas class="spark" id="spark-temp"></canvas>
+  </div>
+
+  <hr>
+
+  <div class="card-head"><span>相对湿度</span><span class="mono">HUMIDITY</span></div>
+  <div class="card-body">
+    <div class="bigval">
+      <span class="num blue" id="humi">--.-</span><span class="unit">%RH</span>
+      <div class="minmax" id="humi-mm">MIN --.- / MAX --.-</div>
+    </div>
+    <canvas class="spark" id="spark-humi"></canvas>
+  </div>
+
+  <hr>
+
+  <div class="trend-head">
+    <span style="font-size:22px;font-weight:700">环境趋势</span>
+    <span class="mono" id="sample-count">0 SAMPLES</span>
+  </div>
+  <div class="legend">
+    <span class="lg teal">温度 °C</span>
+    <span class="lg blue">湿度 %RH</span>
+  </div>
+  <canvas id="trend"></canvas>
+  <div class="trend-time">
+    <span id="t-start">--:--:--</span>
+    <span>各曲线独立量程</span>
+    <span id="t-end">--:--:--</span>
+  </div>
+
+  <hr>
+
+  <div class="grid">
+    <div class="cell"><div class="label">电脑收到数据的时间</div><div class="value mono" id="recv-time">--:--:--</div></div>
+    <div class="cell"><div class="label">采集序号</div><div class="value mono" id="seq">0</div></div>
+    <div class="cell"><div class="label">传感器状态</div><div class="value" id="sensor-status">—</div></div>
+    <div class="cell"><div class="label">数据时效</div><div class="value" id="age">—</div></div>
+  </div>
+
+  <button id="sync">使用上位机时间校准开发板</button>
+  <div class="sync-note" id="sync-note"></div>
+
+  <footer>SERIAL TO WEB · LOCAL NETWORK · 115200 BPS</footer>
+</div>
+
+<script>
+const TEAL = "#5eead4", BLUE = "#7cb6ff";
+const $ = id => document.getElementById(id);
+const els = {
+  dot: $("dot"), connText: $("conn-text"),
+  temp: $("temp"), humi: $("humi"),
+  tempMM: $("temp-mm"), humiMM: $("humi-mm"),
+  sparkT: $("spark-temp"), sparkH: $("spark-humi"),
+  trend: $("trend"), sampleCount: $("sample-count"),
+  tStart: $("t-start"), tEnd: $("t-end"),
+  recv: $("recv-time"), seq: $("seq"),
+  sensorStatus: $("sensor-status"), age: $("age"),
+  sync: $("sync"), syncNote: $("sync-note")
+};
+const CONN_WORD = {
+  ok:   ["实时连接 · 每秒刷新", TEAL],
+  error:["传感器故障 · 保留上次数据", "#f87171"],
+  stale:["数据过期 · 等待新样本", "#fbbf24"],
+  waiting:["等待首个数据…", "#94a3b8"],
+  disconnected:["连接已断开 · 正在重连", "#f87171"]
+};
+const SENSOR_WORD = {
+  ok:"采集正常", error:"采集错误", stale:"数据过期",
+  waiting:"等待数据", disconnected:"连接断开"
+};
+
+function hhmmss(ts) {
+  const d = new Date(ts * 1000), p = x => String(x).padStart(2, "0");
+  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+function prep(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  cv.width = Math.round(r.width * dpr);
+  cv.height = Math.round(r.height * dpr);
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: r.width, h: r.height };
+}
+
+function drawSpark(cv, vals, color) {
+  const { ctx, w, h } = prep(cv);
+  ctx.clearRect(0, 0, w, h);
+  if (!vals || vals.length < 2) return;
+  const min = Math.min(...vals), max = Math.max(...vals), range = (max - min) || 1;
+  const pad = 8;
+  ctx.beginPath();
+  vals.forEach((v, i) => {
+    const x = pad + (w - 2 * pad) * i / (vals.length - 1);
+    const y = h - pad - (h - 2 * pad) * (v - min) / range;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+}
+
+function drawTrend(cv, hist) {
+  const { ctx, w, h } = prep(cv);
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(255,255,255,.08)";
+  ctx.setLineDash([4, 6]); ctx.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) {
+    const y = h * i / 4;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  if (!hist || hist.length < 2) return;
+  const n = hist.length, pad = 8;
+  const plot = (key, color) => {
+    const vals = hist.map(s => s[key]);
+    const min = Math.min(...vals), max = Math.max(...vals), range = (max - min) || 1;
+    ctx.beginPath();
+    hist.forEach((s, i) => {
+      const x = pad + (w - 2 * pad) * i / (n - 1);
+      const y = h - pad - (h - 2 * pad) * (s[key] - min) / range;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+  };
+  plot("temp", TEAL);
+  plot("humi", BLUE);
+}
+
+let syncing = false;
+
+async function fetchData() {
+  let d;
+  try { d = await (await fetch("/api/data", { cache: "no-store" })).json(); }
+  catch (e) {
+    els.dot.style.background = "#f87171";
+    els.connText.textContent = "网页无法连接网关";
+    return;
+  }
+  const cw = CONN_WORD[d.status] || CONN_WORD.waiting;
+  els.dot.style.background = cw[1];
+  els.connText.textContent = cw[0];
+  els.sensorStatus.textContent = SENSOR_WORD[d.status] || "—";
+  els.seq.textContent = d.total_count;
+  els.sampleCount.textContent = d.history.length + " SAMPLES";
+
+  if (d.latest) {
+    els.temp.textContent = d.latest.temp.toFixed(1);
+    els.humi.textContent = d.latest.humi.toFixed(1);
+    els.recv.textContent = hhmmss(d.latest.recv_ts);
+    els.age.textContent = Math.max(0, Math.round(d.server_ts - d.latest.recv_ts)) + " 秒前";
+  }
+  if (d.history.length) {
+    const t = d.history.map(s => s.temp), hh = d.history.map(s => s.humi);
+    els.tempMM.textContent = "MIN " + Math.min(...t).toFixed(1) + " / MAX " + Math.max(...t).toFixed(1);
+    els.humiMM.textContent = "MIN " + Math.min(...hh).toFixed(1) + " / MAX " + Math.max(...hh).toFixed(1);
+    els.tStart.textContent = hhmmss(d.history[0].recv_ts);
+    els.tEnd.textContent = hhmmss(d.history[d.history.length - 1].recv_ts);
+  }
+  drawSpark(els.sparkT, d.history.map(s => s.temp), TEAL);
+  drawSpark(els.sparkH, d.history.map(s => s.humi), BLUE);
+  drawTrend(els.trend, d.history);
+
+  // 非主动校时期间，若出现新的 ACK 结果则同步显示
+  if (!syncing && d.sync_result) {
+    const r = d.sync_result;
+    if (r.status === "OK") {
+      els.syncNote.textContent = "开发板已确认校时成功：" + r.board_ts.replace("T", " ");
+      els.syncNote.className = "sync-note ok";
+    }
+  }
+}
+
+els.sync.addEventListener("click", async () => {
+  if (syncing) return;
+  syncing = true;
+  els.sync.disabled = true;
+  els.syncNote.className = "sync-note";
+  els.syncNote.textContent = "校时命令已提交，等待开发板确认…";
+  let code = 0;
+  try {
+    const r = await fetch("/api/sync", { method: "POST" });
+    code = r.status;
+  } catch (e) { code = 0; }
+
+  if (code === 503) {
+    els.syncNote.textContent = "串口未连接，无法校时";
+  } else if (code === 202) {
+    let confirmed = false;
+    for (let i = 0; i < 12; i++) {
+      await new Promise(r => setTimeout(r, 500));
+      const d = await (await fetch("/api/data", { cache: "no-store" })).json();
+      if (d.sync_result) {
+        const rr = d.sync_result;
+        if (rr.status === "OK") {
+          els.syncNote.textContent = "开发板已确认校时成功：" + rr.board_ts.replace("T", " ");
+          els.syncNote.className = "sync-note ok";
+        } else {
+          els.syncNote.textContent = "开发板拒绝校时（" + rr.status + "）";
+        }
+        confirmed = true;
+        break;
+      }
+    }
+    if (!confirmed) els.syncNote.textContent = "校时超时，未收到开发板确认";
+  } else {
+    els.syncNote.textContent = "校时请求失败，请检查网关";
+  }
+  syncing = false;
+  els.sync.disabled = false;
+});
+
+fetchData();
+setInterval(fetchData, 1000);
+window.addEventListener("resize", () => {
+  // 尺寸变化后下一帧重绘
+  setTimeout(fetchData, 120);
+});
+</script>
+</body>
+</html>
